@@ -3,6 +3,7 @@ import {
   Image,
   ImageSourcePropType,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 
+/* ------------------------------------------------------------------ */
+/* Theme                                                               */
+/* ------------------------------------------------------------------ */
 
 const colors = {
   maroon: "#5c0d14",
@@ -21,10 +25,19 @@ const colors = {
   outline: "#8a2a33",
 };
 
+/**
+ * React Native's `lineHeight` is in PIXELS, not a multiplier.
+ * (lineHeight: 1.08 means 1.08px, which is why the headlines overlapped.)
+ * This helper builds a matching fontSize + lineHeight pair.
+ */
 const type = (fontSize: number, ratio = 1.15) => ({
   fontSize,
   lineHeight: Math.round(fontSize * ratio),
 });
+
+/* ------------------------------------------------------------------ */
+/* Data                                                                */
+/* ------------------------------------------------------------------ */
 
 type Slide = { group: number; title: string; file: string; image: ImageSourcePropType };
 
@@ -74,6 +87,7 @@ const journal = [
     title: "ACTIVESYSTEMS Software Inc.",
     location: "LandCo, Bajada, Davao City",
     group: 0,
+    notebook: require("./journeyImg/activesystems-notes.png"),
     body: "This is exactly the kind of workplace I want to be part of someday. They taught us how a project should be done and not to be intimidated by AI. They also stressed how important sustainability is when building a project, especially for anyone who wants to become a full stack developer in the future.",
   },
   {
@@ -81,6 +95,7 @@ const journal = [
     title: "JAIROSOFT Inc.",
     location: "Buhangin, Davao City",
     group: 1,
+    notebook: require("./journeyImg/jairosoft-notes.png"),
     body: "Be responsible when using AI. AI moves fast, so as IT students we must keep up and not fall behind. The lesson: make AI your companion, not something you rely on completely.",
   },
   {
@@ -88,6 +103,7 @@ const journal = [
     title: "911 Central / 911 Auxiliary Services",
     location: "Davao Central Communications, Daang Patnubay, Phase 2 SIR, New Matina",
     group: 2,
+    notebook: require("./journeyImg/911-notes.png"),
     body: "Now called 911 Auxiliary Services, this is a fire department that also handles emergency response. They recently launched a new fire truck for major fire emergencies. Reflection: technology and readiness save lives, and every second matters.",
   },
   {
@@ -95,6 +111,7 @@ const journal = [
     title: "Public Safety & Security Office (PSSO)",
     location: "Daang Patnubay, Phase 2 SIR, New Matina, Davao City",
     group: 3,
+    notebook: require("./journeyImg/psso-notes.png"),
     body: "Their CCTVs run on fiber optic cable, which carries high-resolution video over long distances without signal loss or electrical interference. As Dabawenyos, we can be assured that crimes are recorded anywhere in Davao City. The system also offers high-quality resolution and has power generators for outages.",
   },
 ];
@@ -105,7 +122,9 @@ const aboutCards = [
   { number: "03", title: "My Approach", body: "Use AI as a companion, build sustainably, and never stop learning." },
 ];
 
-
+/* ------------------------------------------------------------------ */
+/* Screen                                                              */
+/* ------------------------------------------------------------------ */
 
 export default function App() {
   const { width } = useWindowDimensions();
@@ -118,11 +137,15 @@ export default function App() {
   const [playing, setPlaying] = useState(true);
   const [imageFailed, setImageFailed] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [notebook, setNotebook] = useState<{ title: string; image: ImageSourcePropType } | null>(null);
 
   const slide = photos[current];
 
+  // Responsive headline sizes (fontSize + matching pixel lineHeight)
   const heroTitleType = type(Math.max(40, Math.min(width * 0.09, 110)), 1.05);
   const headingType = type(compact ? 40 : 64, 1.1);
+
+  /* ---------- effects ---------- */
 
   useEffect(() => setImageFailed(false), [current]);
 
@@ -131,6 +154,8 @@ export default function App() {
     const timer = setInterval(() => setCurrent((v) => (v + 1) % photos.length), 4000);
     return () => clearInterval(timer);
   }, [playing, current]);
+
+  /* ---------- handlers ---------- */
 
   const navTo = (id: string) =>
     scrollRef.current?.scrollTo({ y: sectionY.current[id] ?? 0, animated: true });
@@ -166,6 +191,7 @@ export default function App() {
     setTouchStartX(null);
   };
 
+  /* ---------- render ---------- */
 
   return (
     <View style={styles.page}>
@@ -218,7 +244,13 @@ export default function App() {
           <Text style={[styles.heading, headingType]}>Built Through{"\n"}Experience</Text>
           <View style={styles.timeline}>
             {journal.map((entry) => (
-              <JournalEntry key={entry.number} {...entry} compact={compact} onPhotos={jumpToGroup} />
+              <JournalEntry
+                key={entry.number}
+                {...entry}
+                compact={compact}
+                onPhotos={jumpToGroup}
+                onNotebook={() => setNotebook({ title: entry.title, image: entry.notebook })}
+              />
             ))}
           </View>
         </View>
@@ -314,9 +346,24 @@ export default function App() {
           © 2026 Zarakhiel B. Baker · ADV103 Educational Tour Portfolio · Davao City
         </Text>
       </ScrollView>
+
+      {/* NOTEBOOK PHOTO VIEWER */}
+      <Modal visible={notebook !== null} transparent animationType="fade" onRequestClose={() => setNotebook(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setNotebook(null)}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{notebook?.title}</Text>
+            {notebook && <Image source={notebook.image} style={styles.modalImage} resizeMode="contain" />}
+            <ActionButton label="Close" onPress={() => setNotebook(null)} light />
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
 
 function InfoCard({ number, title, body }: { number: string; title: string; body: string }) {
   return (
@@ -336,6 +383,7 @@ function JournalEntry({
   body,
   compact,
   onPhotos,
+  onNotebook,
 }: {
   number: string;
   title: string;
@@ -344,6 +392,7 @@ function JournalEntry({
   body: string;
   compact: boolean;
   onPhotos: (group: number) => void;
+  onNotebook: () => void;
 }) {
   return (
     <View style={[styles.entry, compact && styles.entryCompact]}>
@@ -352,7 +401,10 @@ function JournalEntry({
         <Text style={[styles.entryTitle, compact && styles.entryTitleCompact]}>{title}</Text>
         <Text style={styles.location}>{location}</Text>
         <Text style={styles.bodyText}>{body}</Text>
-        <ActionButton label="View photos" onPress={() => onPhotos(group)} light />
+        <View style={styles.entryButtons}>
+          <ActionButton label="View photos" onPress={() => onPhotos(group)} light />
+          <ActionButton label="View Actual Photo Notes" onPress={onNotebook} light />
+        </View>
       </View>
     </View>
   );
@@ -377,11 +429,14 @@ function ActionButton({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Styles                                                              */
+/* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon },
 
- 
+  /* nav */
   navWrap: { width: "100%", backgroundColor: colors.darkMaroon },
   nav: {
     minWidth: "100%",
@@ -394,7 +449,7 @@ const styles = StyleSheet.create({
   brand: { color: colors.cream, ...type(22), fontWeight: "800", marginRight: 16 },
   navLink: { color: colors.text, ...type(13, 1.4), fontWeight: "600", letterSpacing: 1 },
 
- 
+  /* hero */
   hero: {
     minHeight: 480,
     paddingHorizontal: "5%",
@@ -425,7 +480,7 @@ const styles = StyleSheet.create({
   heroTitle: { color: colors.cream, fontWeight: "900", letterSpacing: 1.5, textAlign: "right" },
   centerAlign: { textAlign: "center" },
 
- 
+  /* sections + headings (fontSize/lineHeight are applied inline via type()) */
   section: { paddingHorizontal: "5%", paddingVertical: 70 },
   creamSection: { backgroundColor: colors.cream },
   heading: { color: colors.text, fontWeight: "900", marginBottom: 34 },
@@ -433,7 +488,7 @@ const styles = StyleSheet.create({
   bodyText: { color: colors.text, ...type(16, 1.55) },
   bodyTextDark: { color: colors.maroon },
 
-  
+  /* about */
   cardGrid: { flexDirection: "row", flexWrap: "wrap", gap: 22 },
   cardGridCompact: { flexDirection: "column" },
   infoCard: {
@@ -447,7 +502,7 @@ const styles = StyleSheet.create({
   cardNumber: { color: colors.maroon, fontWeight: "700", letterSpacing: 2 },
   cardTitle: { color: colors.maroon, ...type(30, 1.2), fontWeight: "800", marginTop: 8, marginBottom: 6 },
 
-  
+  /* journal */
   timeline: { gap: 18 },
   entry: { flexDirection: "row", gap: 18, backgroundColor: colors.darkMaroon, borderRadius: 10, padding: 24 },
   entryCompact: { flexDirection: "column", gap: 6, padding: 18 },
@@ -461,9 +516,32 @@ const styles = StyleSheet.create({
   entryContent: { flex: 1 },
   entryTitle: { color: colors.cream, ...type(31, 1.2), fontWeight: "800", marginBottom: 7 },
   entryTitleCompact: { ...type(24, 1.2) },
+  entryButtons: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   location: { color: colors.cream, ...type(13, 1.4), fontWeight: "700", marginBottom: 10 },
 
-  
+  /* notebook photo viewer */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.85)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 760,
+    maxHeight: "92%",
+    backgroundColor: colors.darkMaroon,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.outline,
+    padding: 18,
+    alignItems: "center",
+  },
+  modalTitle: { color: colors.cream, ...type(20, 1.3), fontWeight: "800", textAlign: "center", marginBottom: 12 },
+  modalImage: { width: "100%", height: 460, marginBottom: 6 },
+
+  /* buttons */
   button: {
     alignSelf: "center",
     paddingHorizontal: 22,
@@ -499,10 +577,8 @@ const styles = StyleSheet.create({
   thumbnail: { width: 64, height: 48, borderRadius: 6, overflow: "hidden", borderWidth: 2, borderColor: "transparent" },
   thumbnailActive: { borderColor: colors.maroon },
   thumbnailImage: { width: "100%", height: "100%" },
-  
-    certificateImage: {backgroundSize: "cover", width: "100%", height: "100%"},
 
-  
+  /* certificate */
   certificate: {
     width: "100%",
     maxWidth: 760,
@@ -518,7 +594,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.darkMaroon,
   },
 
-  
+  certificateImage: { backgroundSize: "cover", width: "100%", height: "100%" },
+
+  /* contact */
   contactSection: { paddingBottom: 0 },
   contactPanel: {
     marginBottom: 40,
@@ -551,7 +629,7 @@ const styles = StyleSheet.create({
   },
   facebookText: { color: colors.maroon, fontWeight: "900", ...type(28, 1.1) },
 
-  
+  /* footer */
   footer: {
     color: colors.text,
     opacity: 0.8,
